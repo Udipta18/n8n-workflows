@@ -1,0 +1,267 @@
+{
+  "name": "Java Backend Jobs — Top 5 Recent → Google Sheets",
+  "nodes": [
+    {
+      "id": "manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "position": [-900, 200],
+      "parameters": {},
+      "typeVersion": 1
+    },
+    {
+      "id": "schedule-trigger",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [-900, 340],
+      "parameters": {
+        "rule": {
+          "interval": [{ "triggerAtHour": 9 }]
+        }
+      },
+      "typeVersion": 1.2
+    },
+    {
+      "id": "tinyfish-naukri",
+      "name": "TinyFish — Naukri",
+      "type": "n8n-nodes-tinyfish.tinyfish",
+      "position": [-540, 60],
+      "parameters": {
+        "url": "https://www.naukri.com/java-developer-jobs-in-india?experience=5&jobAge=1&sort=1",
+        "goal": "Wait for all job cards to load on this Naukri page. Look at only the first 5 job cards at the top of the list. These are the most recent Java Backend Developer jobs for candidates with 5 years experience. For each of the 5 jobs extract: job_title, company_name, location, experience_required, salary (or 'Not disclosed'), skills (comma separated), job_url (full URL starting with https://www.naukri.com), source = 'Naukri'. Only Java Backend roles. Return ONLY a JSON array of 5 objects. No explanation, no markdown.",
+        "operation": "runSync",
+        "options": {
+          "browserProfile": "stealth",
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "tinyfishApi": { "id": "", "name": "TinyFish Web Agent API account" }
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "tinyfish-linkedin",
+      "name": "TinyFish — LinkedIn",
+      "type": "n8n-nodes-tinyfish.tinyfish",
+      "position": [-540, 200],
+      "parameters": {
+        "url": "https://www.linkedin.com/jobs/search/?keywords=java+backend+developer&location=India&f_E=4&f_TPR=r86400&sortBy=DD",
+        "goal": "Wait for all job cards to load on this LinkedIn jobs page. Look at only the first 5 job cards. These are the most recent Java Backend Developer jobs for candidates with 5 years experience. For each of the 5 jobs extract: job_title, company_name, location, experience_required, salary (or 'Not disclosed'), skills, job_url (full URL starting with https://www.linkedin.com/jobs/view/), source = 'LinkedIn'. Only Java Backend roles. Skip frontend or unrelated roles. Return ONLY a JSON array of 5 objects. No explanation.",
+        "operation": "runSync",
+        "options": {
+          "browserProfile": "stealth",
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "tinyfishApi": { "id": "", "name": "TinyFish Web Agent API account" }
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "tinyfish-instahyre",
+      "name": "TinyFish — Instahyre",
+      "type": "n8n-nodes-tinyfish.tinyfish",
+      "position": [-540, 340],
+      "parameters": {
+        "url": "https://www.instahyre.com/search-jobs/?q=java+backend&experience=5&sort=recent",
+        "goal": "Wait for all job cards to load on this Instahyre page. Look at only the first 5 job cards at the top. These are the most recent Java Backend Developer jobs for candidates with 5 years experience. For each of the 5 jobs extract: job_title, company_name, location, experience_required, salary (or 'Not disclosed'), skills, job_url (full URL starting with https://www.instahyre.com), source = 'Instahyre'. Only Java Backend roles. Return ONLY a JSON array of 5 objects. No explanation, no markdown.",
+        "operation": "runSync",
+        "options": {
+          "browserProfile": "stealth",
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "tinyfishApi": { "id": "", "name": "TinyFish Web Agent API account" }
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "split-naukri",
+      "name": "Split — Naukri",
+      "type": "n8n-nodes-base.splitOut",
+      "position": [-260, 60],
+      "parameters": {
+        "fieldToSplitOut": "result.result",
+        "options": {}
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "split-linkedin",
+      "name": "Split — LinkedIn",
+      "type": "n8n-nodes-base.splitOut",
+      "position": [-260, 200],
+      "parameters": {
+        "fieldToSplitOut": "result.result",
+        "options": {}
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "split-instahyre",
+      "name": "Split — Instahyre",
+      "type": "n8n-nodes-base.splitOut",
+      "position": [-260, 340],
+      "parameters": {
+        "fieldToSplitOut": "result.result",
+        "options": {}
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "merge-all",
+      "name": "Merge All Jobs",
+      "type": "n8n-nodes-base.merge",
+      "position": [20, 200],
+      "parameters": {
+        "mode": "append"
+      },
+      "typeVersion": 3
+    },
+    {
+      "id": "remove-duplicates",
+      "name": "Remove Duplicates",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "position": [240, 200],
+      "parameters": {
+        "compare": "selectedFields",
+        "fields": "job_url"
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "map-fields",
+      "name": "Map Fields",
+      "type": "n8n-nodes-base.code",
+      "position": [460, 200],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const j = $input.item.json;\n\nreturn {\n  json: {\n    \"Job Title\": j.job_title || j.title || 'N/A',\n    \"Company\": j.company_name || j.company || 'N/A',\n    \"Location\": j.location || 'N/A',\n    \"Experience\": j.experience_required || j.experience || 'N/A',\n    \"Salary\": j.salary || 'Not disclosed',\n    \"Skills\": Array.isArray(j.skills) ? j.skills.join(', ') : j.skills || 'N/A',\n    \"Job URL\": j.job_url || j.url || 'N/A',\n    \"Source\": j.source || 'N/A',\n    \"Scraped Date\": new Date().toISOString().split('T')[0],\n    \"Applied\": \"Not Applied\"\n  }\n};"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "google-sheets",
+      "name": "Google Sheets — Append Row",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [680, 200],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "values": {
+            "Job Title": "={{ $json['Job Title'] }}",
+            "Company": "={{ $json['Company'] }}",
+            "Location": "={{ $json['Location'] }}",
+            "Experience": "={{ $json['Experience'] }}",
+            "Salary": "={{ $json['Salary'] }}",
+            "Skills": "={{ $json['Skills'] }}",
+            "Job URL": "={{ $json['Job URL'] }}",
+            "Source": "={{ $json['Source'] }}",
+            "Scraped Date": "={{ $json['Scraped Date'] }}",
+            "Applied": "={{ $json['Applied'] }}"
+          }
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": { "id": "", "name": "Google Sheets account" }
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "aggregate",
+      "name": "Aggregate",
+      "type": "n8n-nodes-base.aggregate",
+      "position": [900, 200],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "jobs",
+        "options": {}
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "position": [1100, 200],
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ '✅ Java Backend Jobs Updated!\\n🗓 ' + $now.toFormat('yyyy-MM-dd') + '\\n\\n' + $json.jobs.map((j, i) => (i+1) + '. ' + j['Job Title'] + ' @ ' + j['Company'] + '\\n   📍 ' + j['Location'] + '\\n   🔗 ' + j['Job URL']).join('\\n\\n') + '\\n\\n📊 View Sheet:\\nhttps://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit' }}",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": { "id": "", "name": "Telegram account" }
+      },
+      "typeVersion": 1.2
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[
+        { "node": "TinyFish — Naukri", "type": "main", "index": 0 },
+        { "node": "TinyFish — LinkedIn", "type": "main", "index": 0 },
+        { "node": "TinyFish — Instahyre", "type": "main", "index": 0 }
+      ]]
+    },
+    "Schedule Trigger": {
+      "main": [[
+        { "node": "TinyFish — Naukri", "type": "main", "index": 0 },
+        { "node": "TinyFish — LinkedIn", "type": "main", "index": 0 },
+        { "node": "TinyFish — Instahyre", "type": "main", "index": 0 }
+      ]]
+    },
+    "TinyFish — Naukri": {
+      "main": [[{ "node": "Split — Naukri", "type": "main", "index": 0 }]]
+    },
+    "TinyFish — LinkedIn": {
+      "main": [[{ "node": "Split — LinkedIn", "type": "main", "index": 0 }]]
+    },
+    "TinyFish — Instahyre": {
+      "main": [[{ "node": "Split — Instahyre", "type": "main", "index": 0 }]]
+    },
+    "Split — Naukri": {
+      "main": [[{ "node": "Merge All Jobs", "type": "main", "index": 0 }]]
+    },
+    "Split — LinkedIn": {
+      "main": [[{ "node": "Merge All Jobs", "type": "main", "index": 1 }]]
+    },
+    "Split — Instahyre": {
+      "main": [[{ "node": "Merge All Jobs", "type": "main", "index": 2 }]]
+    },
+    "Merge All Jobs": {
+      "main": [[{ "node": "Remove Duplicates", "type": "main", "index": 0 }]]
+    },
+    "Remove Duplicates": {
+      "main": [[{ "node": "Map Fields", "type": "main", "index": 0 }]]
+    },
+    "Map Fields": {
+      "main": [[{ "node": "Google Sheets — Append Row", "type": "main", "index": 0 }]]
+    },
+    "Google Sheets — Append Row": {
+      "main": [[{ "node": "Aggregate", "type": "main", "index": 0 }]]
+    },
+    "Aggregate": {
+      "main": [[{ "node": "Telegram", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}
